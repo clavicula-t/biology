@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>생태계 탑 쌓기 시뮬레이션 v12 - 모바일 터치 지원</title>
+<style>
+:root{
+  --ink:#243124;--muted:#66756a;--line:#d7e7d7;--card:#fff;--accent:#2f8f4e;--danger:#c94040;
+  /* 실제 도막 2.5cm × 2.5cm × 7.5cm = 1:1:3 비율 */
+  --L:108px; --S:36px; --D:36px; --hL:54px; --hS:18px; --hD:18px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans KR",system-ui,sans-serif;background:linear-gradient(#f6fcf5,#edf8ef);color:var(--ink)}
+header{padding:16px 22px;background:#ffffffdd;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;backdrop-filter:blur(8px)}
+h1{margin:0 0 6px;font-size:24px}.sub,.meta{color:var(--muted);font-size:14px;line-height:1.5}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}button,.chip,.speciesCard,.cubeBlock.target{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+main{max-width:1480px;margin:auto;padding:16px;display:grid;grid-template-columns:1.25fr .75fr;gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 8px 22px #16471612}
+button{font:inherit;border:1px solid #cfe0d0;border-radius:12px;background:white;padding:10px 14px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:white;font-weight:800}
+button.warn{background:#fff4e8;border-color:#ffd7a8}button:disabled{opacity:.45;cursor:not-allowed}
+.tabs,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tabs button.active{background:#243124;color:#fff}
+.notice{background:#f5faf5;border-left:5px solid var(--accent);border-radius:12px;padding:11px;margin:10px 0;line-height:1.55}
+.kingdoms{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:10px 0}
+.chip{border:2px solid transparent;border-radius:999px;padding:10px;text-align:center;cursor:pointer;font-weight:800}
+.chip.selected{border-color:#111;box-shadow:0 0 0 3px #0001}
+.animal{background:#e8f2ff}.plant{background:#eaffea}.fungi{background:#fff1e1}.protist{background:#f2e9ff}.bacteria{background:#e7fbfb}
+.speciesPanel{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0 14px}
+.speciesCard{border:1px solid var(--line);border-radius:14px;padding:8px;text-align:center;background:#fff;cursor:grab;user-select:none;box-shadow:0 4px 10px #0000000a;position:relative;min-height:86px}
+.speciesCard.selectedSpecies{outline:4px solid #2f8f4e;outline-offset:2px;background:#f2fff4;box-shadow:0 0 0 5px #2f8f4e22,0 4px 10px #0000000a}
+.speciesCard.selectedSpecies:after{content:"선택됨";position:absolute;left:6px;top:6px;background:#243124;color:#fff;border-radius:999px;padding:2px 6px;font-size:10px;font-weight:900}
+.useBadge{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:#2f8f4e;color:white;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;box-shadow:0 2px 6px #0002}.useBadge.zero{background:#b8c9b8}
+.useDetail{margin-top:3px;font-size:11px;color:#66756a;font-weight:700}.speciesCard:active{cursor:grabbing}
+.speciesIcon{font-size:34px;line-height:1}.speciesName{font-size:13px;font-weight:800}
+.stage{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.towerCard{border:1px solid var(--line);border-radius:16px;padding:12px;background:#fbfdfb}
+.towerHead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:8px}.towerTitle{font-size:20px;font-weight:900}
+.tower{
+  min-height:610px;padding:18px 10px;background:linear-gradient(#eef9ff 0 58%,#edf8e9 58%);
+  border:1px solid #d6e7d7;border-radius:14px;position:relative;perspective:1300px;overflow:hidden;
+  cursor:grab;display:flex;justify-content:center;align-items:center;touch-action:none;
+}
+.tower:active{cursor:grabbing}.towerHint{position:absolute;top:8px;right:10px;background:#ffffffcc;border:1px solid #d6e7d7;border-radius:999px;padding:4px 8px;font-size:12px;color:#4d654d;z-index:6;pointer-events:none}
+.towerInner{
+  position:relative;width:320px;height:445px;transform-style:preserve-3d;
+  transform:rotateX(-18deg) rotateY(var(--ry,0deg));transition:transform .10s linear;will-change:transform;
+}
+.base3d{
+  position:absolute;left:50%;bottom:8px;width:250px;height:28px;transform:translateX(-50%) rotateX(65deg) translateZ(-26px);
+  background:linear-gradient(90deg,#6d4420,#a06a35 45%,#6b411e);border:2px solid #5b3518;border-radius:5px;box-shadow:0 16px 18px #0004;
+}
+.cubeBlock{
+  position:absolute;left:50%;bottom:45px;width:var(--L);height:var(--S);
+  transform-style:preserve-3d;transform:translate3d(var(--tx),var(--ty),var(--tz)) rotateY(var(--yaw));
+  transition:transform .18s, filter .12s, opacity .18s;cursor:default;
+}
+.cubeBlock.target{cursor:pointer}
+.cubeBlock.target .face{outline:3px solid #111;outline-offset:1px;filter:brightness(1.07)}
+.cubeBlock.dropNext .face{outline:3px solid #2f8f4e;outline-offset:2px}
+.cubeBlock.dropNext{cursor:pointer}
+.cubeBlock.over .face{box-shadow:0 0 0 5px #2f8f4e55}
+.face{position:absolute;display:grid;place-items:center;border:2px solid #8a5b28;border-radius:5px;backface-visibility:hidden;overflow:hidden}
+.front,.back{
+  width:var(--L);height:var(--S);left:0;top:0;
+  background:
+  linear-gradient(90deg,#d19245 0 1px,transparent 1px 18px,#d1924550 18px 19px,transparent 19px 38px),
+  linear-gradient(#f2d59e,#d7a562 52%,#b87937);
+}
+.front{transform:translateZ(var(--hD))}.back{transform:rotateY(180deg) translateZ(var(--hD))}
+.right,.left{width:var(--D);height:var(--S);top:0;background:linear-gradient(#b97835,#7e4a20)}
+.right{left:calc(var(--hL) - var(--hD));transform:rotateY(90deg) translateZ(var(--hL))}
+.left{left:calc(var(--hL) - var(--hD));transform:rotateY(-90deg) translateZ(var(--hL))}
+.top,.bottom{width:var(--L);height:var(--D);left:0;background:linear-gradient(#ffe0a7,#d5a869)}
+.top{top:calc(var(--hS) - var(--hD));transform:rotateX(90deg) translateZ(var(--hS))}
+.bottom{top:calc(var(--hS) - var(--hD));transform:rotateX(-90deg) translateZ(var(--hS))}
+.woodLabel{position:relative;z-index:2;background:#ffffffe6;border-radius:8px;padding:1px 5px;border:1px solid #0002;font-size:10.5px;display:flex;gap:2px;align-items:center;max-width:88px;line-height:1.05;justify-content:center;text-align:center;word-break:keep-all}
+.woodLabel b{font-size:15px}.endLabel{font-size:16px;background:#ffffffe0;border-radius:7px;padding:1px 4px;border:1px solid #0002}
+.emptyGhost{opacity:.18}.emptyGhost .face{background:#d5b27a!important;border-style:dashed}
+.emptyRemoved .face{background:#fff6f6!important;border-color:#be7b7b;color:#be4d4d}.emptyRemoved .woodLabel{color:#be4d4d}
+.gapBlock{opacity:.12;pointer-events:none}.gapBlock .face{background:#c69b62!important;border-style:dashed}
+.collapsed .cubeBlock{transform:translate3d(calc(var(--tx) + var(--fallx)),calc(var(--ty) + var(--fally)),var(--tz)) rotateY(var(--yaw)) rotateZ(var(--fallr))!important;opacity:.65}
+.collapseText{position:absolute;inset:0;display:none;place-items:center;font-size:36px;font-weight:900;color:var(--danger);text-shadow:0 2px 0 white;z-index:7}.collapsed .collapseText{display:grid}
+.counts{font-size:13px;line-height:1.7;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:8px}
+.bad{color:var(--danger);font-weight:900}.ok{color:var(--accent);font-weight:900}
+.diceBox{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:center;background:#f6faf6;border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}
+.dice{width:86px;height:86px;transition:transform .08s ease;border:2px solid #222;border-radius:18px;display:grid;place-items:center;background:white;font-size:38px;font-weight:900;box-shadow:inset 0 0 0 6px #f4f4f4}.dice.rolling{transform:rotate(12deg) scale(1.06)}
+.log{height:250px;overflow:auto;border:1px solid var(--line);border-radius:14px;padding:10px;background:#fbfdfb;font-size:14px;line-height:1.55}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:#f1f7f1}
+.mobileGuide{display:none;background:#fffdf0;border:1px solid #f2daa0;border-radius:12px;padding:9px 10px;margin:8px 0;color:#6b4d12;font-size:13px;line-height:1.45}
+.hidden{display:none!important}
+@media(max-width:980px){main{grid-template-columns:1fr}.stage,.speciesPanel{grid-template-columns:1fr 1fr}.kingdoms{grid-template-columns:1fr 1fr}.towerInner{transform:scale(.88) rotateX(-18deg) rotateY(var(--ry,0deg))}}
+@media(max-width:680px){body{overflow-x:hidden}header{padding:12px 14px}h1{font-size:20px}main{padding:10px;gap:10px}section{padding:12px;border-radius:14px}.tabs button,.row button{padding:9px 10px;font-size:14px}.kingdoms{grid-template-columns:1fr 1fr;gap:7px}.speciesPanel{grid-template-columns:repeat(3,1fr);gap:7px}.speciesCard{min-height:82px;padding:7px}.stage{grid-template-columns:1fr}.tower{min-height:520px;padding:12px 4px}.towerInner{transform:scale(.78) rotateX(-18deg) rotateY(var(--ry,0deg));transform-origin:center center}.towerCard{padding:10px}.mobileGuide{display:block}.diceBox{grid-template-columns:74px 1fr}.dice{width:68px;height:68px;font-size:32px}table{font-size:11px}th,td{padding:5px}.log{height:180px}}
+@media(max-width:420px){.speciesPanel{grid-template-columns:repeat(2,1fr)}.towerInner{transform:scale(.70) rotateX(-18deg) rotateY(var(--ry,0deg))}.tower{min-height:480px}.sub,.meta{font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>나무 도막 탑 쌓기 게임 시뮬레이션 v12</h1>
+  <div class="sub">나무 도막 1개는 <b>2.5cm × 2.5cm × 7.5cm</b> 비율, 즉 <b>1:1:3</b>으로 축소 표현했습니다. 젠가처럼 한 층의 가로·세로 폭이 같아 최종 탑의 외형이 정육면체에 가까운 기둥 형태가 되며, 홀수층과 짝수층은 90도로 엇갈려 쌓입니다. 애플 iOS와 안드로이드 스마트기기에서는 생물 카드를 한 번 눌러 선택한 뒤 탑의 초록색 빈칸을 눌러 쌓을 수 있습니다.</div>
+</header>
+<main>
+<section>
+  <div class="tabs">
+    <button id="tab1" class="active">활동 1: 직접 탑 쌓기</button>
+    <button id="tabAuto">활동 1: 자동으로 탑 쌓기</button>
+    <button id="tab2" disabled>활동 2: 생태계 탑 놀이</button>
+    <button id="reset" class="warn">처음부터 다시</button>
+  </div>
+
+  <div id="buildPanel">
+    <div class="notice"><b>활동 1 방법</b><br>① 5계 중 하나를 선택합니다. ② 나타난 생물 카드를 끌어 탑의 <b>가장 아래층 빈칸부터</b> 놓습니다. ③ 탑 (가)는 각 계에서 4종씩 총 20개, 탑 (나)는 각 계에서 6종씩 총 30개를 사용합니다. ④ 탑 (가)는 1~3층은 가운데 칸을 비우고 양쪽 가장자리에, 4~10층은 왼쪽 칸을 비우고 가운데와 오른쪽 칸에 쌓입니다. 탑 (나)는 각 층에 3개씩 채워집니다. 두 탑 모두 젠가처럼 90도씩 엇갈려 쌓입니다.</div>
+    <div class="mobileGuide">스마트기기 사용법: 생물 카드를 한 번 눌러 선택 → 탑의 초록색 빈칸을 눌러 배치합니다. 탑은 손가락으로 좌우로 밀어 360° 회전할 수 있습니다.</div>
+    <div class="kingdoms" id="chips"></div>
+    <div class="speciesPanel" id="speciesPanel"></div>
+    <div class="row"><button class="primary" id="finishBuild" disabled>활동 2로 넘어가기</button><span class="meta" id="buildMsg">두 탑을 조건에 맞게 완성해야 넘어갈 수 있습니다.</span></div>
+  </div>
+
+  <div id="autoPanel" class="hidden">
+    <div class="notice"><b>활동 1 자동으로 탑 쌓기</b><br>버튼을 누르면 조건에 맞게 아래층부터 자동으로 탑이 쌓입니다.<br>· 탑 (가): 5계에서 각 4종씩 총 20개<br>· 탑 (나): 5계에서 각 6종씩 총 30개<br>· 같은 층에는 같은 계의 생물이 반복 배치되지 않도록 무작위로 섞어 배치합니다.</div>
+    <div class="row"><button class="primary" id="autoFill">자동으로 탑 채우기</button><button id="clearTowers">탑 비우기</button><button class="primary" id="finishBuildAuto" disabled>활동 2로 넘어가기</button><span class="meta" id="autoMsg">자동 채우기를 누르면 바로 활동 2로 넘어갈 수 있습니다.</span></div>
+  </div>
+
+  <div id="playPanel" class="hidden">
+    <div class="diceBox"><div class="dice" id="dice">-</div><div><b id="playTitle">주사위를 던져 주세요.</b><div class="meta" id="playMsg">1~5가 나오면 해당 계의 생물이 표시된 도막을 탑 (가), 탑 (나)에서 각각 1개씩 클릭하여 뺍니다. 6이 나오면 사라졌던 생물이 표시된 빈자리를 클릭하여 다시 넣습니다.</div></div></div>
+    <div class="row"><button class="primary" id="roll">주사위 던지기</button><button id="force6">6 나오게 하기</button></div>
+  </div>
+
+  <div class="stage">
+    <div class="towerCard"><div class="towerHead"><div><div class="towerTitle">탑 (가)</div><div class="meta">나무 도막 20개 사용<br>각 계당 4종, 10층 탑</div></div><div id="aStatus" class="ok">쌓는 중</div></div><div class="tower" id="towerA"></div><div class="counts" id="countA"></div></div>
+    <div class="towerCard"><div class="towerHead"><div><div class="towerTitle">탑 (나)</div><div class="meta">나무 도막 30개 사용<br>각 계당 6종, 10층 탑</div></div><div id="bStatus" class="ok">쌓는 중</div></div><div class="tower b" id="towerB"></div><div class="counts" id="countB"></div></div>
+  </div>
+</section>
+
+<section>
+  <h2 style="margin-top:0">진행 기록</h2>
+  <div class="notice" id="meaning"><b>생태계 의미</b><br>나무 도막은 생물종, 탑은 생태계를 뜻합니다.</div>
+  <h3>기록표</h3>
+  <table><thead><tr><th>탑</th><th>1회</th><th>2회</th><th>3회</th><th>4회</th><th>5회</th><th>6회</th><th>7회</th><th>8회</th><th>9회</th><th>10회</th><th>총횟수</th></tr></thead><tbody><tr id="rowA"><th>탑 (가)</th></tr><tr id="rowB"><th>탑 (나)</th></tr></tbody></table>
+  <h3>로그</h3><div class="log" id="log">활동 1에서 직접 탑을 쌓아 주세요.</div>
+  <h3>마무리 질문</h3>
+  <div class="meta">① 먼저 무너진 탑은 어느 탑인가요?<br>② 나무 도막을 뺐을 때 생태계에서는 어떤 일이 일어난 것인가요?<br>③ 탑이 무너지는 것은 생태계에서 어떤 상황과 관련이 있나요?</div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const kingdoms=["동물계","식물계","균계","원생생물계","세균계"], cls=["animal","plant","fungi","protist","bacteria"];
+const data=[
+[{n:"개구리",i:"🐸"},{n:"뱀",i:"🐍"},{n:"독수리",i:"🦅"},{n:"쥐",i:"🐭"},{n:"표범",i:"🐆"},{n:"토끼",i:"🐰"}],
+[{n:"개나리",i:"🌼"},{n:"사과",i:"🍎"},{n:"토마토",i:"🍅"},{n:"소나무",i:"🌲"},{n:"벼",i:"🌾"},{n:"민들레",i:"🌼"}],
+[{n:"송이버섯",i:"🍄"},{n:"영지버섯",i:"🍄"},{n:"푸른곰팡이",i:"🟦"},{n:"빵곰팡이",i:"🍞"},{n:"효모",i:"🫧"},{n:"팽이버섯",i:"🍄"}],
+[{n:"짚신벌레",i:"🦠"},{n:"아메바",i:"🟣"},{n:"미역",i:"🌿"},{n:"김",i:"🟩"},{n:"유글레나",i:"🧫"},{n:"파래",i:"🌱"}],
+[{n:"대장균",i:"🦠"},{n:"폐렴균",i:"🧫"},{n:"유산균",i:"🥛"},{n:"살모넬라균",i:"🦠"},{n:"비피더스균",i:"🧬"},{n:"콜레라균",i:"🦠"}]
+];
+const els={};["tab1","tabAuto","tab2","reset","buildPanel","autoPanel","playPanel","chips","speciesPanel","finishBuild","finishBuildAuto","autoFill","clearTowers","autoMsg","dice","playTitle","playMsg","roll","force6","towerA","towerB","countA","countB","aStatus","bStatus","meaning","rowA","rowB","log"].forEach(id=>els[id]=$(id));
+let selected=0, dragItem=null, selectedBuildItem=null, phase='build', rollN=0, current=null, needed={A:false,B:false}, recA=[], recB=[];
+let towerRotation={A:{y:0},B:{y:0}}, towerDragMoved=false;
+const L=108,S=36,H=36, baseY=0;
+
+function makeTower(key,total,needEach){
+  let slots=[];
+  for(let l=0;l<10;l++){
+    for(let p=0;p<3;p++){
+      // 탑(가)는 총 20개를 사용하므로 층마다 1칸을 비웁니다.
+      // 1~3층: 가운데 칸 비움 → 양쪽 가장자리 배치
+      // 4~10층: 왼쪽 칸 비움 → 가운데와 오른쪽 칸 배치
+      const gap = key==='A' && ((l<3 && p===1) || (l>=3 && p===0));
+      slots.push({key,layer:l,pos:p,gap,item:null,removed:false});
+    }
+  }
+  return{key,total,needEach,slots,collapsed:false}
+}
+let A,B;
+function init(){
+  A=makeTower('A',20,4); B=makeTower('B',30,6);
+  selected=0;selectedBuildItem=null;phase='build';rollN=0;current=null;needed={A:false,B:false};recA=[];recB=[];
+  els.roll.disabled=false;els.force6.disabled=false;els.tab1.classList.add('active');els.tabAuto.classList.remove('active');els.tab2.classList.remove('active');els.tab2.disabled=true;
+  els.buildPanel.classList.remove('hidden');els.autoPanel.classList.add('hidden');els.playPanel.classList.add('hidden');
+  els.log.innerHTML='활동 1에서 직접 탑을 쌓아 주세요.';els.dice.textContent='-';towerRotation={A:{y:0},B:{y:0}};renderAll();
+}
+function usableSlots(t){return t.slots.filter(s=>!s.gap)}
+function usedInTower(t,k,idx){return usableSlots(t).some(s=>s.item&&s.item.k===k&&s.item.idx===idx)}
+function kingdomCount(t,k,includeRemoved=false){return usableSlots(t).filter(s=>s.item&&s.item.k===k&&(includeRemoved||!s.removed)).length}
+function speciesUseCount(t,k,idx){return usableSlots(t).filter(s=>s.item&&s.item.k===k&&s.item.idx===idx).length}
+
+function renderChips(){
+  els.chips.innerHTML='';
+  kingdoms.forEach((sp,i)=>{let el=document.createElement('div');el.className=`chip ${cls[i]} ${selected===i?'selected':''}`;el.textContent=`${i+1} ${sp}`;el.onclick=()=>{selected=i;selectedBuildItem=null;renderAll()};els.chips.appendChild(el)})
+}
+function renderSpecies(){
+  els.speciesPanel.innerHTML='';
+  data[selected].forEach((sp,idx)=>{
+    let aUse=speciesUseCount(A,selected,idx), bUse=speciesUseCount(B,selected,idx), total=aUse+bUse;
+    const item={k:selected,idx,name:sp.n,icon:sp.i};
+    let el=document.createElement('div');el.className='speciesCard';el.draggable=phase==='build';
+    if(selectedBuildItem&&selectedBuildItem.k===selected&&selectedBuildItem.idx===idx) el.classList.add('selectedSpecies');
+    el.innerHTML=`<div class="useBadge ${total===0?'zero':''}">${total}</div><div class="speciesIcon">${sp.i}</div><div class="speciesName">${sp.n}</div><div class="useDetail">가 ${aUse} · 나 ${bUse}</div>`;
+    el.ondragstart=e=>{dragItem=item;selectedBuildItem=item;e.dataTransfer.setData('text/plain',JSON.stringify(dragItem))};
+    const selectCard=e=>{if(phase!=='build')return; e.preventDefault(); selectedBuildItem=item; dragItem=item; renderAll();};
+    el.onclick=selectCard;
+    el.onpointerup=e=>{ if(e.pointerType==='touch') selectCard(e); };
+    els.speciesPanel.appendChild(el);
+  })
+}
+function isBuildSelectable(t,slot){
+  if(slot.gap||slot.item) return false;
+  for(let l=0;l<slot.layer;l++){if(usableSlots(t).some(x=>x.layer===l&&!x.item)) return false}
+  return true;
+}
+function canDrop(t,item){
+  if(!item) return false;
+  if(kingdomCount(t,item.k,true)>=t.needEach) return false;
+  if(usedInTower(t,item.k,item.idx)) return false;
+  return true;
+}
+function placeBlock(t,slot,item){
+  if(!item) return;
+  if(!isBuildSelectable(t,slot)) return alert('아래층부터 차례대로 쌓아야 합니다.');
+  if(!canDrop(t,item)) return alert(`탑 (${t.key==='A'?'가':'나'})에는 같은 생물을 중복해서 넣을 수 없고, ${kingdoms[item.k]}은 ${t.needEach}종까지만 넣을 수 있습니다.`);
+  slot.item={...item}; renderAll();
+}
+function blockTransform(slot){
+  const l=slot.layer, p=slot.pos, yaw=(l%2===0?0:90);
+  let x=0,z=0;
+  if(yaw===0){ x=0; z=(p-1)*S; }
+  else { x=(p-1)*S; z=0; }
+  const y=-(l*H);
+  return {x,y,z,yaw};
+}
+function cubeHTML(slot, ghost=false){
+  const item=slot.item;
+  const icon=item?item.icon:'';
+  const name=item?item.name:'';
+  const label=item?`<span class="woodLabel"><b>${icon}</b>${name}</span>`:(slot.gap?'<span class="woodLabel">빈칸</span>':'');
+  const end=item?`<span class="endLabel">${icon}</span>`:'';
+  return `<div class="face front">${label}</div><div class="face back">${label}</div><div class="face right">${end}</div><div class="face left">${end}</div><div class="face top"></div><div class="face bottom"></div>`;
+}
+function makeCubeElement(t,slot){
+  const pos=blockTransform(slot);
+  const d=document.createElement('div');
+  d.className='cubeBlock';
+  d.style.setProperty('--tx',`calc(-50% + ${pos.x}px)`);
+  d.style.setProperty('--ty',`${pos.y}px`);
+  d.style.setProperty('--tz',`${pos.z}px`);
+  d.style.setProperty('--yaw',`${pos.yaw}deg`);
+  d.style.setProperty('--fallx',`${Math.round(Math.random()*120-60)}px`);
+  d.style.setProperty('--fally',`${Math.round(Math.random()*120+20)}px`);
+  d.style.setProperty('--fallr',`${Math.round(Math.random()*90-45)}deg`);
+  if(slot.gap){d.className+=' gapBlock'; d.innerHTML=cubeHTML(slot,true); return d;}
+  if(slot.item&&!slot.removed){d.className+=` block ${cls[slot.item.k]}`; d.innerHTML=cubeHTML(slot);}
+  else if(slot.item&&slot.removed){
+    d.className+=' emptyRemoved';
+    d.innerHTML=`<div class="face front"><span class="woodLabel"><b>${slot.item.icon}</b>${slot.item.name}<br>빈자리</span></div><div class="face back"><span class="woodLabel"><b>${slot.item.icon}</b>${slot.item.name}<br>빈자리</span></div><div class="face right"><span class="endLabel">${slot.item.icon}</span></div><div class="face left"><span class="endLabel">${slot.item.icon}</span></div><div class="face top"></div><div class="face bottom"></div>`;
+  }
+  else {d.className+=' emptyGhost'; d.innerHTML=cubeHTML(slot,true);}
+  if(phase==='build'&&!slot.item){
+    if(isBuildSelectable(t,slot)){
+      d.className+=' dropNext';
+      d.ondragover=e=>{e.preventDefault();d.classList.add('over')};
+      d.ondragleave=()=>d.classList.remove('over');
+      d.ondrop=e=>{e.preventDefault();d.classList.remove('over');let item=dragItem||selectedBuildItem;try{item=JSON.parse(e.dataTransfer.getData('text/plain'))||item}catch{}placeBlock(t,slot,item)};
+      const tapPlace=e=>{e.preventDefault();e.stopPropagation(); if(selectedBuildItem) placeBlock(t,slot,selectedBuildItem); else alert('먼저 생물 카드를 선택해 주세요.');};
+      d.onclick=tapPlace;
+      d.onpointerup=e=>{ if(e.pointerType==='touch') tapPlace(e); };
+    }
+  }
+  if(phase==='play'&&current&&!t.collapsed){
+    let ok=false;
+    if(current.d<=5&&slot.item&&slot.item.k===current.d-1&&!slot.removed&&!needed[t.key]) ok=true;
+    if(current.d===6&&slot.item&&slot.removed&&!needed[t.key]) ok=true;
+    if(ok){
+      d.className+=' target';
+      d.title=current.d<=5 ? `${slot.item.name} 도막 빼기` : `${slot.item.name} 도막 다시 넣기`;
+      const choose=e=>{
+        e.preventDefault();
+        e.stopPropagation();
+        if(towerDragMoved) return;
+        playClick(t,slot);
+      };
+      d.onclick=choose;
+      d.onpointerdown=e=>{e.stopPropagation();};
+      d.onpointerup=choose;
+    }
+  }
+  return d;
+}
+function renderTower(t,el){
+  el.innerHTML=''; el.style.setProperty('--ry',towerRotation[t.key].y+'deg');
+  let hint=document.createElement('div');hint.className='towerHint';hint.textContent='좌우 드래그 360° 회전';el.appendChild(hint);
+  let inner=document.createElement('div');inner.className='towerInner';
+  let base=document.createElement('div');base.className='base3d';inner.appendChild(base);
+  // 뒤쪽 블록부터 앞쪽 블록 순으로 대략 정렬
+  [...t.slots].sort((a,b)=>a.layer-b.layer || a.pos-b.pos).forEach(slot=>inner.appendChild(makeCubeElement(t,slot)));
+  el.appendChild(inner);
+  let ct=document.createElement('div');ct.className='collapseText';ct.textContent='무너짐';el.appendChild(ct);
+  enableTowerRotation(el,t.key); el.classList.toggle('collapsed',t.collapsed);
+}
+function enableTowerRotation(el,key){
+  let startX=0,startRot=0,dragging=false,moved=false;
+  el.onpointerdown=e=>{
+    if(e.target.closest('.cubeBlock.target')||e.target.closest('.cubeBlock.dropNext')) return;
+    dragging=true;moved=false;towerDragMoved=false;startX=e.clientX;startRot=towerRotation[key].y;el.setPointerCapture(e.pointerId)
+  };
+  el.onpointermove=e=>{
+    if(!dragging)return;
+    const dx=e.clientX-startX;
+    if(Math.abs(dx)>4){moved=true;towerDragMoved=true}
+    towerRotation[key].y=((startRot+dx*0.65)%360+360)%360;
+    el.style.setProperty('--ry',towerRotation[key].y+'deg');
+  };
+  el.onpointerup=e=>{dragging=false;try{el.releasePointerCapture(e.pointerId)}catch{};setTimeout(()=>{towerDragMoved=false},60)};
+  el.onpointercancel=()=>{dragging=false;towerDragMoved=false};
+  el.ondblclick=()=>{towerRotation[key]={y:0};el.style.setProperty('--ry','0deg')};
+}
+function renderCounts(t,el){
+  let html=kingdoms.map((sp,i)=>`${i+1} ${sp}: <b>${kingdomCount(t,i)}/${t.needEach}</b>`).join(' · ');
+  let filled=usableSlots(t).filter(x=>x.item).length;
+  el.innerHTML=`배치 ${filled}/${t.total}<br>${html}`;
+}
+function valid(t){return usableSlots(t).every(x=>x.item)&&kingdoms.every((_,i)=>kingdomCount(t,i,true)===t.needEach)}
+function renderRecord(){[els.rowA,els.rowB].forEach((r,idx)=>{let rec=idx?recB:recA;r.innerHTML=`<th>탑 (${idx?'나':'가'})</th>`;for(let i=0;i<10;i++)r.innerHTML+=`<td>${rec[i]||''}</td>`;let first=rec.indexOf('X');r.innerHTML+=`<td>${first>=0?first+1:rec.length}</td>`})}
+function renderAll(){
+  renderChips();renderSpecies();renderTower(A,els.towerA);renderTower(B,els.towerB);renderCounts(A,els.countA);renderCounts(B,els.countB);
+  els.finishBuild.disabled=!(valid(A)&&valid(B));els.finishBuildAuto.disabled=!(valid(A)&&valid(B));
+  els.aStatus.innerHTML=A.collapsed?'<span class="bad">무너짐</span>':phase==='build'?'쌓는 중':`안정도 ${stability(A)}%`;
+  els.bStatus.innerHTML=B.collapsed?'<span class="bad">무너짐</span>':phase==='build'?'쌓는 중':`안정도 ${stability(B)}%`;
+  renderRecord();
+}
+function startPlay(){
+  if(!valid(A)||!valid(B))return;
+  phase='play';els.tab2.disabled=false;els.tab1.classList.remove('active');els.tabAuto.classList.remove('active');els.tab2.classList.add('active');
+  els.buildPanel.classList.add('hidden');els.autoPanel.classList.add('hidden');els.playPanel.classList.remove('hidden');
+  els.log.innerHTML='활동 2 시작: 주사위를 던져 주세요.<br>'+els.log.innerHTML;renderAll();
+}
+function animateDice(n){els.dice.classList.add('rolling');let i=0;return new Promise(res=>{let tm=setInterval(()=>{els.dice.textContent=Math.ceil(Math.random()*6);if(++i>10){clearInterval(tm);els.dice.textContent=n;els.dice.classList.remove('rolling');res()}},70)})}
+async function rollGame(d=null){
+  if(phase!=='play')return;if(current)return alert('먼저 현재 주사위 결과에 맞게 탑을 조작해 주세요.');
+  rollN++;d=d||Math.ceil(Math.random()*6);els.roll.disabled=els.force6.disabled=true;await animateDice(d);
+  current={d};needed={A:!canAct(A,d)||A.collapsed,B:!canAct(B,d)||B.collapsed};
+  if(d<=5){els.playTitle.textContent=`${d}번: ${kingdoms[d-1]} 도막 빼기`;els.playMsg.innerHTML=`탑을 좌우로 돌려 확인한 뒤, 탑 (가)와 탑 (나)에서 <b>${d}번 ${kingdoms[d-1]}</b> 도막을 각각 1개씩 클릭하세요.`;els.meaning.innerHTML='<b>생태계 의미</b><br>나무 도막을 빼는 것은 한 생물종이 사라지는 일을 뜻합니다.'}
+  else{els.playTitle.textContent='6번: 사라진 도막 다시 넣기';els.playMsg.innerHTML='각 탑에서 <b>빈자리</b>를 1개씩 클릭해서 도막을 다시 넣으세요.';els.meaning.innerHTML='<b>생태계 의미</b><br>사라진 종이 다시 나타나거나 서식지가 회복되는 일을 뜻합니다.'}
+  els.log.innerHTML=`${rollN}회: 주사위 ${d}<br>`+els.log.innerHTML;afterPossible();renderAll();
+}
+function canAct(t,d){if(t.collapsed)return false;if(d<=5)return usableSlots(t).some(x=>x.item&&x.item.k===d-1&&!x.removed);return usableSlots(t).some(x=>x.item&&x.removed)}
+function playClick(t,slot){if(!current||needed[t.key])return;slot.removed=current.d<=5;needed[t.key]=true;els.log.innerHTML=`탑 (${t.key==='A'?'가':'나'}) 조작 완료<br>`+els.log.innerHTML;afterPossible();renderAll()}
+function afterPossible(){
+  if(!current)return;
+  if(needed.A&&needed.B){
+    checkCollapse(A);checkCollapse(B);recA.push(A.collapsed?'X':'O');recB.push(B.collapsed?'X':'O');
+    let msg=`${rollN}회 결과: 탑 (가) ${A.collapsed?'X':'O'}, 탑 (나) ${B.collapsed?'X':'O'}`;
+    if(A.collapsed&&B.collapsed){msg+=' — 두 탑이 모두 무너져 게임 종료';els.roll.disabled=els.force6.disabled=true}
+    else{if(A.collapsed||B.collapsed)msg+=' — 한 탑이 무너졌지만 나머지 탑이 무너질 때까지 계속합니다.';els.roll.disabled=els.force6.disabled=false}
+    els.log.innerHTML=msg+'<br>'+els.log.innerHTML;current=null;els.playTitle.textContent='다음 주사위를 던져 주세요.';els.playMsg.textContent='한 탑이 무너져도 나머지 탑이 무너질 때까지 계속 진행합니다.';
+  }
+}
+function blockCenter(slot){
+  const p=blockTransform(slot);
+  return {x:p.x,z:p.z,y:slot.layer};
+}
+function layerSupportBox(slots){
+  const alive=slots.filter(s=>s.item&&!s.removed);
+  if(!alive.length) return null;
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  alive.forEach(s=>{
+    const p=blockTransform(s);
+    const yaw=p.yaw%180;
+    const halfX=yaw===0?L/2:S/2;
+    const halfZ=yaw===0?S/2:L/2;
+    minX=Math.min(minX,p.x-halfX); maxX=Math.max(maxX,p.x+halfX);
+    minZ=Math.min(minZ,p.z-halfZ); maxZ=Math.max(maxZ,p.z+halfZ);
+  });
+  return {minX,maxX,minZ,maxZ,count:alive.length};
+}
+function upperCenterOfMass(t,fromLayer){
+  const alive=usableSlots(t).filter(s=>s.item&&!s.removed&&s.layer>=fromLayer);
+  if(!alive.length) return null;
+  let sx=0,sz=0;
+  alive.forEach(s=>{const c=blockCenter(s);sx+=c.x;sz+=c.z;});
+  return {x:sx/alive.length,z:sz/alive.length,count:alive.length};
+}
+function mechanicalSafety(t){
+  let minMargin=999, unsafe=false, emptyLayer=false;
+  for(let l=0;l<9;l++){
+    const support=layerSupportBox(usableSlots(t).filter(s=>s.layer===l));
+    const com=upperCenterOfMass(t,l+1);
+    if(!com) continue;
+    if(!support){emptyLayer=true; unsafe=true; minMargin=-999; break;}
+    const mx=Math.min(com.x-support.minX, support.maxX-com.x);
+    const mz=Math.min(com.z-support.minZ, support.maxZ-com.z);
+    const margin=Math.min(mx,mz);
+    minMargin=Math.min(minMargin,margin);
+    // 중심선이 아래층 접촉 범위 밖으로 나가면 역학적으로 버티기 어렵다고 판단
+    if(margin<0) unsafe=true;
+    // 한 층에 1개만 남으면 위층 무게 중심이 해당 도막 위에 충분히 들어오지 않는 경우 불안정
+    if(support.count===1 && margin<8) unsafe=true;
+  }
+  return {unsafe, emptyLayer, minMargin};
+}
+function stability(t){
+  const mech=mechanicalSafety(t);
+  let score=100;
+  const removed=usableSlots(t).filter(x=>x.removed).length;
+  score-=removed*(t.key==='A'?5:4);
+  if(mech.emptyLayer) score=0;
+  else if(mech.unsafe) score=Math.min(score,28);
+  else if(mech.minMargin<12) score=Math.min(score,55+Math.max(0,mech.minMargin));
+  for(let l=0;l<10;l++){
+    const layer=usableSlots(t).filter(x=>x.layer===l);
+    const left=layer.filter(x=>x.item&&!x.removed).length;
+    if(left===0) score-=30;
+    if(left===1) score-=8;
+  }
+  return Math.max(0,Math.round(score));
+}
+function checkCollapse(t){
+  if(t.collapsed)return;
+  const mech=mechanicalSafety(t);
+  const st=stability(t);
+  const removed=usableSlots(t).filter(x=>x.removed).length;
+  if(mech.emptyLayer || mech.unsafe || removed>t.total*.55 || st<25){
+    t.collapsed=true;
+  }
+}
+function showManualBuild(){if(phase!=='build')return;els.tab1.classList.add('active');els.tabAuto.classList.remove('active');els.tab2.classList.remove('active');els.buildPanel.classList.remove('hidden');els.autoPanel.classList.add('hidden');els.playPanel.classList.add('hidden');renderAll()}
+function showAutoBuild(){if(phase!=='build')return;els.tab1.classList.remove('active');els.tabAuto.classList.add('active');els.tab2.classList.remove('active');els.buildPanel.classList.add('hidden');els.autoPanel.classList.remove('hidden');els.playPanel.classList.add('hidden');renderAll()}
+function clearTowerItems(){[A,B].forEach(t=>{t.collapsed=false;usableSlots(t).forEach(s=>{s.item=null;s.removed=false;})});current=null;needed={A:false,B:false};recA=[];recB=[];rollN=0;els.dice.textContent='-';selectedBuildItem=null;els.log.innerHTML='탑을 비웠습니다. 직접 쌓거나 자동으로 채워 주세요.';renderAll()}
+function shuffled(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+function buildRandomLayerPlan(t){
+  const counts=Object.fromEntries(kingdoms.map((_,k)=>[k,t.needEach]));
+  const slotsByLayer=[];
+  for(let l=0;l<10;l++) slotsByLayer.push(usableSlots(t).filter(s=>s.layer===l));
+  const plan=[];
+  function backtrack(layer){
+    if(layer>=10) return Object.values(counts).every(v=>v===0);
+    const n=slotsByLayer[layer].length;
+    const available=Object.keys(counts).map(Number).filter(k=>counts[k]>0);
+    const combos=[];
+    function choose(start, picked){
+      if(picked.length===n){combos.push([...picked]);return;}
+      for(let i=start;i<available.length;i++) choose(i+1,[...picked,available[i]]);
+    }
+    choose(0,[]);
+    for(const combo of shuffled(combos)){
+      const order=shuffled(combo);
+      order.forEach(k=>counts[k]--);
+      if(Object.values(counts).every(v=>v>=0)){
+        plan[layer]=order;
+        if(backtrack(layer+1)) return true;
+      }
+      order.forEach(k=>counts[k]++);
+    }
+    return false;
+  }
+  backtrack(0);
+  return plan;
+}
+function autoFillTower(t){
+  t.collapsed=false; usableSlots(t).forEach(s=>{s.item=null;s.removed=false;});
+  const speciesOrder={};
+  for(let k=0;k<5;k++) speciesOrder[k]=shuffled([...Array(t.needEach).keys()]);
+  const plan=buildRandomLayerPlan(t);
+  for(let l=0;l<10;l++){
+    const slots=usableSlots(t).filter(s=>s.layer===l);
+    (plan[l]||[]).forEach((k,i)=>{
+      const idx=speciesOrder[k].pop();
+      const sp=data[k][idx];
+      slots[i].item={k,idx,name:sp.n,icon:sp.i};
+      slots[i].removed=false;
+    });
+  }
+}
+function autoFillTowers(){phase='build';autoFillTower(A);autoFillTower(B);current=null;needed={A:false,B:false};recA=[];recB=[];rollN=0;els.log.innerHTML='자동으로 탑을 완성했습니다.<br>탑 (가): 각 계 4종, 총 20개 / 탑 (나): 각 계 6종, 총 30개<br>같은 층에는 같은 계가 반복되지 않도록 무작위 배치했습니다.';els.autoMsg.textContent='조건에 맞게 탑이 완성되었습니다. 활동 2로 넘어갈 수 있습니다.';renderAll()}
+els.finishBuild.onclick=startPlay;els.finishBuildAuto.onclick=startPlay;els.tab1.onclick=showManualBuild;els.tabAuto.onclick=showAutoBuild;els.autoFill.onclick=autoFillTowers;els.clearTowers.onclick=clearTowerItems;els.roll.onclick=()=>rollGame();els.force6.onclick=()=>rollGame(6);els.reset.onclick=init;els.tab2.onclick=()=>{if(!els.tab2.disabled)startPlay()};init();
+</script>
+</body>
+</html>
